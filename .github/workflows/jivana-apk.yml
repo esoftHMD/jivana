@@ -61,8 +61,8 @@ jobs:
           old_sign = "signingConfig = signingConfigs.getByName(\"debug\")"
           new_sign = """signingConfigs {
                   create("release") {
-                      val props = java.util.Properties()
-                      props.load(java.io.FileInputStream(rootProject.file("key.properties")))
+                      val props = Properties()
+                      props.load(FileInputStream(rootProject.file("key.properties")))
                       storeFile = file(props.getProperty("storeFile"))
                       storePassword = props.getProperty("storePassword")
                       keyAlias = props.getProperty("keyAlias")
@@ -71,7 +71,7 @@ jobs:
               }
               signingConfig = signingConfigs.getByName("release")"""
           assert old_sign in s, "Target signingConfig tidak ditemukan!"
-          s = s.replace(old_sign, new_sign)
+          s = "import java.util.Properties\nimport java.io.FileInputStream\n" + s.replace(old_sign, new_sign)
           with open(p, "w") as f: f.write(s)
           '
 
