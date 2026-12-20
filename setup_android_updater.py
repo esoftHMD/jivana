@@ -140,7 +140,7 @@ with open(os.path.join(pkg_dir, "MainActivity.kt"), "w", encoding="utf-8") as f:
 # 3. Buat res/xml/file_paths.xml
 xml_dir = "android/app/src/main/res/xml"
 os.makedirs(xml_dir, exist_ok=True)
-ns_android = "http" + "://https://android.com"
+ns_android = "http" + "://schemas.android" + ".com/apk/res/android"
 fp_xml = f'''<?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="{ns_android}">
     <external-files-path name="my_downloads" path="Download/" />
@@ -150,6 +150,8 @@ fp_xml = f'''<?xml version="1.0" encoding="utf-8"?>
 '''
 with open(os.path.join(xml_dir, "file_paths.xml"), "w", encoding="utf-8") as f:
     f.write(fp_xml)
+
+
 
 # 4. Perbarui AndroidManifest.xml (Izin INTERNET, REQUEST_INSTALL_PACKAGES & FileProvider)
 m_path = "android/app/src/main/AndroidManifest.xml"
