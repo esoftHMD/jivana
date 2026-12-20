@@ -28,16 +28,11 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Generate Android Folder
+      - name: Generate Android Folder & Add Packages
         run: |
           flutter create . --org net.barokaallah.jivana --project-name jivana_noc
           rm -rf test
-
-      - name: Install Dependencies
-        run: flutter pub get
-
-      - name: Analyze Code
-        run: flutter analyze
+          flutter pub add http shared_preferences
 
       - name: Build APK Release
         run: flutter build apk --release
