@@ -32,6 +32,7 @@ jobs:
         run: |
           flutter create . --org net.barokaallah.jivana --project-name jivana_noc
           rm -rf test
+          sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
           flutter pub add http shared_preferences
 
       - name: Build APK Release
