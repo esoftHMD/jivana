@@ -29,7 +29,9 @@ jobs:
           cache: true
 
       - name: Generate Android Folder
-        run: flutter create . --org net.barokaallah.jivana --project-name jivana_noc
+        run: |
+          flutter create . --org net.barokaallah.jivana --project-name jivana_noc
+          rm -rf test
 
       - name: Install Dependencies
         run: flutter pub get
