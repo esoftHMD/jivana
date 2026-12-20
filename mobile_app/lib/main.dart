@@ -1,3 +1,4 @@
+import 'updater_service.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -235,13 +236,18 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
   bool _loading = true;
   Timer? _timer;
 
+
   @override
   void initState() {
     super.initState();
     _loadUserInfo();
     _fetchData();
     _timer = Timer.periodic(const Duration(seconds: 5), (_) => _fetchData());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      UpdaterService.cekUpdate(context);
+    });
   }
+
 
   @override
   void dispose() {
@@ -323,9 +329,15 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.system_update_outlined),
+            onPressed: () => UpdaterService.cekUpdate(context, manual: true),
+            tooltip: 'Cek Pembaruan',
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _fetchData),
           IconButton(icon: const Icon(Icons.logout), onPressed: _logout),
         ],
+
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: Color(0xFF6EA7D4)))
