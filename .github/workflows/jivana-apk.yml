@@ -39,13 +39,41 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Generate Android Folder & Configure Updater
+      - name: Generate Android Folder, Signing Key & Configure Updater
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           flutter create . --org net.barokaallah.jivana --project-name jivana_noc
           rm -rf test
           sed -i "s/^version:.*/version: ${{ steps.ver.outputs.app_ver }}+${{ steps.ver.outputs.build_num }}/" pubspec.yaml
           flutter pub add http shared_preferences package_info_plus
           python3 ../setup_android_updater.py
+
+          echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > android/app/jivana-release.jks
+          printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=jivana-release.jks\n" "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
+
+          python3 -c '
+          p = "android/app/build.gradle.kts"
+          with open(p, "r") as f: s = f.read()
+          old_sign = "signingConfig = signingConfigs.getByName(\"debug\")"
+          new_sign = """signingConfigs {
+                  create("release") {
+                      val props = java.util.Properties()
+                      props.load(java.io.FileInputStream(rootProject.file("key.properties")))
+                      storeFile = file(props.getProperty("storeFile"))
+                      storePassword = props.getProperty("storePassword")
+                      keyAlias = props.getProperty("keyAlias")
+                      keyPassword = props.getProperty("keyPassword")
+                  }
+              }
+              signingConfig = signingConfigs.getByName("release")"""
+          assert old_sign in s, "Target signingConfig tidak ditemukan!"
+          s = s.replace(old_sign, new_sign)
+          with open(p, "w") as f: f.write(s)
+          '
 
       - name: Build APK Release
         run: flutter build apk --release
