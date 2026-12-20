@@ -190,4 +190,3 @@ if not provider_ada:
 ET.indent(tree, space="    ")
 tree.write(m_path, encoding="utf-8", xml_declaration=True)
 print("Konfigurasi Auto-Updater Android JIVANA berhasil diterapkan!")
-"""
