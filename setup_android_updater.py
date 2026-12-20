@@ -192,3 +192,86 @@ if not provider_ada:
 ET.indent(tree, space="    ")
 tree.write(m_path, encoding="utf-8", xml_declaration=True)
 print("Konfigurasi Auto-Updater Android JIVANA berhasil diterapkan!")
+
+# 5. PASANG IKON LOGO JIVANA NARA SANTA (ADAPTIVE ICON & LEGACY MIPMAP)
+import subprocess
+
+# A. Buat Adaptive Icon Vector (Android 8.0+ / API 26+)
+anydpi_dir = "android/app/src/main/res/mipmap-anydpi-v26"
+drawable_dir = "android/app/src/main/res/drawable"
+os.makedirs(anydpi_dir, exist_ok=True)
+os.makedirs(drawable_dir, exist_ok=True)
+
+bg_xml = f'''<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="{ns_android}" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#6EA7D4" android:pathData="M0,0h108v108h-108z"/>
+</vector>
+'''
+fg_xml = f'''<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="{ns_android}" android:width="108dp" android:height="108dp" android:viewportWidth="100" android:viewportHeight="100">
+    <group android:translateX="18" android:translateY="18" android:scaleX="0.64" android:scaleY="0.64">
+        <path android:fillColor="#FFFFFF" android:pathData="M67,24.5 A9.5,9.5 0 1,0 67,43.5 A9.5,9.5 0 1,0 67,24.5 Z"/>
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="13" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M31,61 C44,68 62,63 67,48"/>
+    </group>
+</vector>
+'''
+adaptive_xml = f'''<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="{ns_android}">
+    <background android:drawable="@drawable/ic_launcher_background"/>
+    <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+</adaptive-icon>
+'''
+
+with open(os.path.join(drawable_dir, "ic_launcher_background.xml"), "w", encoding="utf-8") as f:
+    f.write(bg_xml)
+with open(os.path.join(drawable_dir, "ic_launcher_foreground.xml"), "w", encoding="utf-8") as f:
+    f.write(fg_xml)
+with open(os.path.join(anydpi_dir, "ic_launcher.xml"), "w", encoding="utf-8") as f:
+    f.write(adaptive_xml)
+with open(os.path.join(anydpi_dir, "ic_launcher_round.xml"), "w", encoding="utf-8") as f:
+    f.write(adaptive_xml)
+
+# B. Buat PNG Mipmap untuk semua resolusi layar
+subprocess.run(["pip", "install", "-q", "Pillow"], check=False)
+try:
+    from PIL import Image, ImageDraw
+    sizes = {
+        "mipmap-mdpi": 48,
+        "mipmap-hdpi": 72,
+        "mipmap-xhdpi": 96,
+        "mipmap-xxhdpi": 144,
+        "mipmap-xxxhdpi": 192,
+    }
+    for folder, px in sizes.items():
+        target_dir = f"android/app/src/main/res/{folder}"
+        os.makedirs(target_dir, exist_ok=True)
+        scale = 4
+        s = px * scale
+        img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        # Kotak biru JIVANA dengan sudut membulat
+        draw.rounded_rectangle([0, 0, s - 1, s - 1], radius=int(s * 0.24), fill="#6EA7D4")
+        # Titik putih logo JIVANA
+        cx, cy, r = int(s * 0.67), int(s * 0.34), int(s * 0.095)
+        draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill="#FFFFFF")
+        # Lengkungan putih bawah (Cubic Bezier P0=(31,61), P1=(44,68), P2=(62,63), P3=(67,48))
+        pts = []
+        for i in range(61):
+            t = i / 60.0
+            mt = 1.0 - t
+            bx = (mt**3)*0.31 + 3*(mt**2)*t*0.44 + 3*mt*(t**2)*0.62 + (t**3)*0.67
+            by = (mt**3)*0.61 + 3*(mt**2)*t*0.68 + 3*mt*(t**2)*0.63 + (t**3)*0.48
+            pts.append((bx * s, by * s))
+        sw = max(2, int(s * 0.13))
+        draw.line(pts, fill="#FFFFFF", width=sw, joint="curve")
+        for end_pt in (pts[0], pts[-1]):
+            er = sw / 2.0
+            draw.ellipse([end_pt[0] - er, end_pt[1] - er, end_pt[0] + er, end_pt[1] + er], fill="#FFFFFF")
+
+        final_img = img.resize((px, px), Image.Resampling.LANCZOS)
+        final_img.save(os.path.join(target_dir, "ic_launcher.png"), "PNG")
+        final_img.save(os.path.join(target_dir, "ic_launcher_round.png"), "PNG")
+    print("Ikon aplikasi JIVANA berhasil dibuat di semua resolusi mipmap!")
+except Exception as e:
+    print("Peringatan PNG mipmap:", e)
+
