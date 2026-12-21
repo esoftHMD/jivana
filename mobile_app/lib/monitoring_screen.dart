@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api_service.dart';
 import 'jivana_logo.dart';
 import 'login_screen.dart';
-import 'updater_service.dart';
+import 'profile_screen.dart';
 import 'vlan_detail_sheet.dart';
 
 class MonitoringScreen extends StatefulWidget {
@@ -128,6 +128,17 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.manage_accounts_outlined),
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ProfileScreen()),
+              );
+              _loadUserInfo();
+            },
+            tooltip: 'Profil & Password',
+          ),
           IconButton(
             icon: const Icon(Icons.system_update_outlined),
             onPressed: () => UpdaterService.cekUpdate(context, manual: true),
