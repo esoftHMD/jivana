@@ -76,18 +76,24 @@ jobs:
           '
 
       - name: Build APK Release
-        run: flutter build apk --release
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/JIVANA-NARA-SANTA-v${{ steps.ver.outputs.app_ver }}.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: jivana-noc-v${{ steps.ver.outputs.app_ver }}
-          path: mobile_app/build/app/outputs/flutter-apk/app-release.apk
+          name: JIVANA-NARA-SANTA-v${{ steps.ver.outputs.app_ver }}
+          path: mobile_app/build/app/outputs/flutter-apk/JIVANA-NARA-SANTA-v${{ steps.ver.outputs.app_ver }}.apk
 
       - name: Auto-Publish ke GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.app_ver }}
           name: JIVANA NARA SANTA v${{ steps.ver.outputs.app_ver }}
-          files: mobile_app/build/app/outputs/flutter-apk/app-release.apk
-          generate_release_notes: true
+          body: |
+            • Pembaruan otomatis versi ${{ steps.ver.outputs.app_ver }}
+            • ${{ github.event.head_commit.message }}
+          files: mobile_app/build/app/outputs/flutter-apk/JIVANA-NARA-SANTA-v${{ steps.ver.outputs.app_ver }}.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
