@@ -171,6 +171,18 @@ class MainActivity : FlutterActivity() {
                     AppUpdaterHelper.mulaiDownloadDanInstall(this, url, version)
                     result.success(true)
                 }
+                "bukaUrlEksternal" -> {
+                    val urlStr = call.argument<String>("url") ?: ""
+                    try {
+                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(urlStr)).apply {
+                            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
