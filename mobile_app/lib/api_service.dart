@@ -3,7 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
-  static const String baseUrl = 'https://barokaallah.net';
+  static const String baseUrl = 'https://jivana.barokaallah.net/api';
 
   // Login Satu Pintu (Admin/NOC & Customer)
   static Future<Map<String, dynamic>> login(String username, String password) async {
