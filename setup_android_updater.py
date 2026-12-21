@@ -1,11 +1,13 @@
 import os
 import re
+import glob
+import subprocess
 import xml.etree.ElementTree as ET
 
 pkg_dir = "android/app/src/main/kotlin/net/barokaallah/jivana/jivana_noc"
 os.makedirs(pkg_dir, exist_ok=True)
 
-# 1. Tulis AppUpdaterHelper.kt (DownloadManager + Auto-Install via FileProvider)
+# 1. AppUpdaterHelper.kt (DownloadManager + Auto-Install via FileProvider)
 updater_kt = """package net.barokaallah.jivana.jivana_noc
 
 import android.app.DownloadManager
@@ -80,7 +82,7 @@ object AppUpdaterHelper {
             }
 
             downloadIdAktif = dm.enqueue(req)
-            Toast.makeText(appCtx, "Mengunduh pembaruan di latar belakang...", Toast.LENGTH_SHORT).show()
+            Toast.makeText(appCtx, "Mengunduh update di latar belakang...", Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
             try {
                 val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(urlApk)).apply {
@@ -108,26 +110,68 @@ object AppUpdaterHelper {
 with open(os.path.join(pkg_dir, "AppUpdaterHelper.kt"), "w", encoding="utf-8") as f:
     f.write(updater_kt)
 
-# 2. Tulis MainActivity.kt dengan MethodChannel 'net.barokaallah.jivana/updater'
+# 2. MainActivity.kt (MethodChannel dengan ambilJsonGithub & downloadAndInstall)
 main_kt = """package net.barokaallah.jivana.jivana_noc
 
+import android.os.Build
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "net.barokaallah.jivana/updater"
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            window.statusBarColor = android.graphics.Color.parseColor("#6EA7D4")
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
-            if (call.method == "downloadAndInstall") {
-                val url = call.argument<String>("url") ?: ""
-                val version = call.argument<String>("version") ?: "update"
-                AppUpdaterHelper.mulaiDownloadDanInstall(this, url, version)
-                result.success(true)
-            } else {
-                result.notImplemented()
+            when (call.method) {
+                "ambilJsonGithub" -> {
+                    val urlStr = call.argument<String>("url") ?: ""
+                    Thread {
+                        var jsonResult = ""
+                        try {
+                            val url = URL(urlStr)
+                            val conn = url.openConnection() as HttpURLConnection
+                            conn.requestMethod = "GET"
+                            conn.setRequestProperty("User-Agent", "JIVANA-Android-App")
+                            conn.setRequestProperty("Accept", "application/vnd.github+json, application/json")
+                            conn.instanceFollowRedirects = true
+                            conn.connectTimeout = 10000
+                            conn.readTimeout = 10000
+                            conn.useCaches = false
+                            if (conn.responseCode == 200) {
+                                val br = BufferedReader(InputStreamReader(conn.inputStream, "UTF-8"))
+                                val sb = StringBuilder()
+                                var line: String?
+                                while (br.readLine().also { line = it } != null) {
+                                    sb.append(line)
+                                }
+                                br.close()
+                                jsonResult = sb.toString()
+                            }
+                        } catch (_: Exception) {}
+                        runOnUiThread { result.success(jsonResult) }
+                    }.start()
+                }
+                "downloadAndInstall" -> {
+                    val url = call.argument<String>("url") ?: ""
+                    val version = call.argument<String>("version") ?: "update"
+                    AppUpdaterHelper.mulaiDownloadDanInstall(this, url, version)
+                    result.success(true)
+                }
+                else -> result.notImplemented()
             }
         }
     }
@@ -137,7 +181,7 @@ class MainActivity : FlutterActivity() {
 with open(os.path.join(pkg_dir, "MainActivity.kt"), "w", encoding="utf-8") as f:
     f.write(main_kt)
 
-# 3. Buat res/xml/file_paths.xml
+# 3. Buat res/xml/file_paths.xml (Namespace aman tanpa terpotong)
 xml_dir = "android/app/src/main/res/xml"
 os.makedirs(xml_dir, exist_ok=True)
 ns_android = "http" + "://schemas.android" + ".com/apk/res/android"
@@ -151,9 +195,7 @@ fp_xml = f'''<?xml version="1.0" encoding="utf-8"?>
 with open(os.path.join(xml_dir, "file_paths.xml"), "w", encoding="utf-8") as f:
     f.write(fp_xml)
 
-
-
-# 4. Perbarui AndroidManifest.xml (Izin INTERNET, REQUEST_INSTALL_PACKAGES & FileProvider)
+# 4. Perbarui AndroidManifest.xml (Nama Aplikasi + Izin + FileProvider)
 m_path = "android/app/src/main/AndroidManifest.xml"
 with open(m_path, "r", encoding="utf-8") as f:
     raw_xml = f.read()
@@ -176,6 +218,8 @@ for izin in izin_wajib:
         root.insert(0, ET.Element("uses-permission", {a("name"): izin}))
 
 app_el = root.find("application")
+app_el.set(a("label"), "JIVANA NARA SANTA")
+
 provider_ada = any(el.get(a("authorities")) == "${applicationId}.fileprovider" for el in app_el.findall("provider"))
 if not provider_ada:
     prov = ET.SubElement(app_el, "provider", {
@@ -191,12 +235,11 @@ if not provider_ada:
 
 ET.indent(tree, space="    ")
 tree.write(m_path, encoding="utf-8", xml_declaration=True)
-print("Konfigurasi Auto-Updater Android JIVANA berhasil diterapkan!")
 
-# 5. PASANG IKON LOGO JIVANA NARA SANTA (ADAPTIVE ICON & LEGACY MIPMAP)
-import subprocess
+# 5. Hapus Ikon Bawaan Flutter & Pasang Ikon Logo JIVANA NARA SANTA
+for old_icon in glob.glob("android/app/src/main/res/mipmap-*/ic_launcher*"):
+    os.remove(old_icon)
 
-# A. Buat Adaptive Icon Vector (Android 8.0+ / API 26+)
 anydpi_dir = "android/app/src/main/res/mipmap-anydpi-v26"
 drawable_dir = "android/app/src/main/res/drawable"
 os.makedirs(anydpi_dir, exist_ok=True)
@@ -231,7 +274,6 @@ with open(os.path.join(anydpi_dir, "ic_launcher.xml"), "w", encoding="utf-8") as
 with open(os.path.join(anydpi_dir, "ic_launcher_round.xml"), "w", encoding="utf-8") as f:
     f.write(adaptive_xml)
 
-# B. Buat PNG Mipmap untuk semua resolusi layar
 subprocess.run(["pip", "install", "-q", "Pillow"], check=False)
 try:
     from PIL import Image, ImageDraw
@@ -249,13 +291,10 @@ try:
         s = px * scale
         img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
         draw = ImageDraw.Draw(img)
-        # Kotak biru JIVANA dengan sudut membulat
         draw.rounded_rectangle([0, 0, s - 1, s - 1], radius=int(s * 0.24), fill="#6EA7D4")
-        # Titik putih logo JIVANA
         cx, cy, r = int(s * 0.67), int(s * 0.34), int(s * 0.095)
         draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill="#FFFFFF")
-        # Lengkungan putih bawah (Cubic Bezier P0=(31,61), P1=(44,68), P2=(62,63), P3=(67,48))
-        pts = []
+        pts = list()
         for i in range(61):
             t = i / 60.0
             mt = 1.0 - t
@@ -271,7 +310,7 @@ try:
         final_img = img.resize((px, px), Image.Resampling.LANCZOS)
         final_img.save(os.path.join(target_dir, "ic_launcher.png"), "PNG")
         final_img.save(os.path.join(target_dir, "ic_launcher_round.png"), "PNG")
-    print("Ikon aplikasi JIVANA berhasil dibuat di semua resolusi mipmap!")
 except Exception as e:
     print("Peringatan PNG mipmap:", e)
 
+print("Konfigurasi Auto-Updater, Label & Ikon JIVANA berhasil diterapkan!")

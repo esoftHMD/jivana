@@ -1,8 +1,8 @@
-import 'updater_service.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api_service.dart';
+import 'updater_service.dart';
 
 void main() {
   runApp(const JivanaApp());
@@ -84,6 +84,14 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscure = true;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      UpdaterService.cekUpdate(context);
+    });
+  }
+
+  @override
   void dispose() {
     _userCtrl.dispose();
     _passCtrl.dispose();
@@ -130,6 +138,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // KOTAK LOGO ASLI JIVANA NARA SANTA
                 Container(
                   width: 64,
                   height: 64,
@@ -139,7 +148,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     borderRadius: BorderRadius.circular(18),
                   ),
-                  child: const Icon(Icons.router_rounded, color: Colors.white, size: 34),
+                  child: Center(
+                    child: CustomPaint(
+                      size: const Size(38, 38),
+                      painter: JivanaLogoPainter(),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 const Text(
@@ -232,10 +246,9 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
   String _userRole = '';
   String _selectedRouter = 'Semua Router';
   Map<String, dynamic> _summary = {};
-  List<dynamic> _vlanList = [];
+  List<dynamic> _vlanList = List<dynamic>.empty();
   bool _loading = true;
   Timer? _timer;
-
 
   @override
   void initState() {
@@ -247,7 +260,6 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
       UpdaterService.cekUpdate(context);
     });
   }
-
 
   @override
   void dispose() {
@@ -270,7 +282,7 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
     if (res['status'] == 'success') {
       setState(() {
         _summary = res['summary'] as Map<String, dynamic>? ?? {};
-        _vlanList = res['data'] as List<dynamic>? ?? [];
+        _vlanList = res['data'] as List<dynamic>? ?? List<dynamic>.empty();
         _loading = false;
       });
     } else {
@@ -301,18 +313,17 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Ekstrak daftar unik nama router POP dari data VLAN
     final Set<String> routerSet = {'Semua Router'};
     for (final item in _vlanList) {
       final rName = (item as Map<String, dynamic>)['nama_router']?.toString() ?? '';
       if (rName.isNotEmpty) routerSet.add(rName);
     }
+
     final routerOptions = routerSet.toList();
     if (!routerOptions.contains(_selectedRouter)) {
       _selectedRouter = 'Semua Router';
     }
 
-    // Filter daftar VLAN berdasarkan router POP yang dipilih
     final filteredVlan = _selectedRouter == 'Semua Router'
         ? _vlanList
         : _vlanList.where((item) => (item as Map<String, dynamic>)['nama_router'] == _selectedRouter).toList();
@@ -332,12 +343,11 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
           IconButton(
             icon: const Icon(Icons.system_update_outlined),
             onPressed: () => UpdaterService.cekUpdate(context, manual: true),
-            tooltip: 'Cek Pembaruan',
+            tooltip: 'Cek Update',
           ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _fetchData),
           IconButton(icon: const Icon(Icons.logout), onPressed: _logout),
         ],
-
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: Color(0xFF6EA7D4)))
@@ -543,3 +553,38 @@ class _MonitoringScreenState extends State<MonitoringScreen> {
     );
   }
 }
+
+class JivanaLogoPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paintDot = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill;
+
+    canvas.drawCircle(
+      Offset(size.width * 0.67, size.height * 0.34),
+      size.width * 0.095,
+      paintDot,
+    );
+
+    final paintCurve = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width * 0.13
+      ..strokeCap = StrokeCap.round;
+
+    final path = Path()
+      ..moveTo(size.width * 0.31, size.height * 0.61)
+      ..cubicTo(
+        size.width * 0.44, size.height * 0.68,
+        size.width * 0.62, size.height * 0.63,
+        size.width * 0.67, size.height * 0.48,
+      );
+
+    canvas.drawPath(path, paintCurve);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
