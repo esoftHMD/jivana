@@ -110,9 +110,10 @@ object AppUpdaterHelper {
 with open(os.path.join(pkg_dir, "AppUpdaterHelper.kt"), "w", encoding="utf-8") as f:
     f.write(updater_kt)
 
-# 2. MainActivity.kt (MethodChannel dengan ambilJsonGithub & downloadAndInstall)
+# 2. MainActivity.kt (MethodChannel dengan ambilJsonGithub, downloadAndInstall & bukaUrlEksternal)
 main_kt = """package net.barokaallah.jivana.jivana_noc
 
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
